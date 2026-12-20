@@ -349,18 +349,27 @@ class MongoRepositoryContainer(IRepositoryContainer):
             self.db["investigations"].create_index([("status", pymongo.ASCENDING)])
             
             self.db["investigation_reports"].create_index([("investigation_id", pymongo.ASCENDING)], unique=True)
+            self.db["datasets"].create_index([("dataset_id", pymongo.ASCENDING)], unique=True)
+            self.db["chat_sessions"].create_index([("session_id", pymongo.ASCENDING)], unique=True)
         except Exception as e:
             logger.warning(f"Could not initialize Mongo indexes: {e}")
 
     async def check_health(self) -> Dict[str, Any]:
         try:
-            await asyncio.to_thread(self.client.admin.command, "ping")
-            return {
-                "status": "healthy",
-                "mode": "mongodb",
-                "connected": True,
-                "database": self.db.name
-            }
+            def _ping_and_count():
+                self.client.admin.command("ping")
+                return {
+                    "status": "healthy",
+                    "mode": "mongodb",
+                    "connected": True,
+                    "database": self.db.name,
+                    "incident_count": self.db["incidents"].count_documents({}),
+                    "alert_count": self.db["alerts"].count_documents({}),
+                    "investigation_count": self.db["investigations"].count_documents({}),
+                    "dataset_count": self.db["datasets"].count_documents({}),
+                }
+
+            return await asyncio.to_thread(_ping_and_count)
         except Exception as e:
             return {
                 "status": "unhealthy",

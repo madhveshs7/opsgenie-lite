@@ -1,3 +1,4 @@
+import os
 from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
@@ -8,6 +9,7 @@ class Settings(BaseSettings):
     API_HOST: str = "127.0.0.1"
     API_PORT: int = 8000
     FRONTEND_ORIGIN: str = "http://localhost:5173"
+    RUN_INVESTIGATIONS_INLINE: bool = False
     
     # Database
     MONGODB_URI: Optional[str] = None
@@ -55,6 +57,10 @@ class Settings(BaseSettings):
     @property
     def is_smtp_configured(self) -> bool:
         return bool(self.SMTP_HOST and self.SMTP_FROM and self.NOTIFICATION_EMAIL)
+
+    @property
+    def is_serverless_inline(self) -> bool:
+        return bool(self.RUN_INVESTIGATIONS_INLINE or os.getenv("VERCEL"))
 
 
 settings = Settings()

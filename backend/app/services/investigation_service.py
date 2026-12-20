@@ -11,6 +11,7 @@ from app.schemas.investigation_schema import (
     InvestigationReport,
 )
 from app.schemas.common import current_utc_iso
+from app.core.config import settings
 from app.core.logging import logger
 
 
@@ -104,15 +105,28 @@ class InvestigationService:
                     detail="Worker rejected investigation submission."
                 )
 
-            logger.info(f"Investigation {new_inv_id} accepted for incident {incident_id}.")
+            final_status = "queued"
+            response_code = status.HTTP_202_ACCEPTED
+            message = "Investigation accepted."
+            if settings.is_serverless_inline:
+                latest_rec = await self.repo.investigations.get(new_inv_id)
+                if latest_rec:
+                    final_status = latest_rec.status
+                if final_status == "completed":
+                    response_code = status.HTTP_200_OK
+                    message = "Investigation completed."
+                elif final_status == "failed":
+                    message = "Investigation finished with errors."
+
+            logger.info(f"Investigation {new_inv_id} accepted for incident {incident_id} (status={final_status}).")
             return InvestigationStartResponse(
                 investigation_id=new_inv_id,
                 incident_id=incident_id,
-                status="queued",
+                status=final_status,
                 status_url=f"/api/v1/investigations/{new_inv_id}",
                 result_url=f"/api/v1/incidents/{incident_id}/investigation",
-                message="Investigation accepted."
-            ), status.HTTP_202_ACCEPTED
+                message=message
+            ), response_code
 
     async def get_investigation_status(self, investigation_id: str) -> InvestigationStatusResponse:
         inv = await self.repo.investigations.get(investigation_id)

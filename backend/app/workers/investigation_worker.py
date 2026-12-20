@@ -5,6 +5,7 @@ from app.repositories.interfaces import IRepositoryContainer
 from app.agents.graph import build_investigation_graph
 from app.schemas.investigation_schema import InvestigationStatusResponse
 from app.schemas.common import current_utc_iso
+from app.core.config import settings
 from app.core.logging import logger
 
 
@@ -43,8 +44,11 @@ class InvestigationWorker:
             logger.error(f"Worker submission rejected for investigation {investigation_id} (simulated failure).")
             return False
 
-        # Launch background task
-        asyncio.create_task(self._run_investigation(investigation_id, incident_id, options))
+        if settings.is_serverless_inline:
+            await self._run_investigation(investigation_id, incident_id, options)
+        else:
+            # Launch background task
+            asyncio.create_task(self._run_investigation(investigation_id, incident_id, options))
         return True
 
     async def _run_investigation(

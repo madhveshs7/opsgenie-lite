@@ -1,5 +1,6 @@
 import pytest
 from httpx import AsyncClient
+from app.core.config import settings
 
 
 @pytest.mark.asyncio
@@ -115,3 +116,23 @@ async def test_28_create_incident_endpoint(client: AsyncClient):
     created = resp.json()
     assert created["service"] == "ledger-db"
     assert created["metrics"]["disk_usage_pct"] == 91.5
+
+
+@pytest.mark.asyncio
+async def test_29_serverless_inline_investigation_execution(client: AsyncClient, monkeypatch):
+    """Serverless inline mode completes the 12-stage graph before returning."""
+    monkeypatch.setattr(settings, "RUN_INVESTIGATIONS_INLINE", True)
+    resp = await client.post(
+        "/api/v1/incidents/inc-cpu-101/investigate",
+        json={"force_refresh": True},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "completed"
+
+    inv_resp = await client.get(f"/api/v1/investigations/{body['investigation_id']}")
+    assert inv_resp.status_code == 200
+    inv_data = inv_resp.json()
+    assert inv_data["status"] == "completed"
+    assert inv_data["report_available"] is True
+    assert inv_data["report"] is not None
