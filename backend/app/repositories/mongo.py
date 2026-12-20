@@ -323,7 +323,7 @@ class MongoChatRepository(IChatRepository):
 
 class MongoRepositoryContainer(IRepositoryContainer):
     def __init__(self, uri: str, db_name: str):
-        self.client = pymongo.MongoClient(uri, serverSelectionTimeoutMS=2000)
+        self.client = pymongo.MongoClient(uri, serverSelectionTimeoutMS=5000)
         self.db = self.client[db_name]
         self.incidents = MongoIncidentRepository(self.db)
         self.alerts = MongoAlertRepository(self.db)
